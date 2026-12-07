@@ -5,7 +5,7 @@ categories:
 tags:
     - ai
     - audio
-    - source-separation
+    - hobby
     - gpu
     - python
     - gcp
@@ -20,7 +20,7 @@ This is part 1. It covers the plan, how I built the batch pipeline, what broke w
 
 ## Start with research, not code
 
-I didn't start by writing code. I had an AI research agent produce a plan first: which models separate vocals best, which methods detect voice-free regions, which tools output timestamps, and what the failure modes are for Indian music. The plan was explicitly research only; nothing had been run in bulk.
+I didn't start by writing code. I had my Researcher Grok Bot produce a plan first: which models separate vocals best, which methods detect voice-free regions, which tools output timestamps, and what the failure modes are for Indian music. The plan was explicitly research only; nothing had been run in bulk.
 
 Here's what it recommended:
 
@@ -42,17 +42,7 @@ The plan included one worked example: a single Tamil film song, run on CPU. It c
 
 Per song, the pipeline does this:
 
-```
-song.mp3
-  ├─► BS-RoFormer ──► vocal stem ──► RMS (50 ms win, 25 ms hop, dB vs mix p95)
-  │                                   median 0.5 s ► hysteresis ► pad 0.3 s ► min 3 s
-  │                                                        │
-  │                                           candidate voice-free stretches
-  │                                                        │
-  └─► PANNs Cnn14 on the mix (2 s windows, 1 s hop) ──► AND-veto
-                                                           │
-              confirmed_instrumental ──► clips/        disputed_review ──► review_clips/
-```
+<img src="{{site.url}}/assets/images/for-posts/instrumental-stretches-part-1/pipeline.png" title="The per-song pipeline" alt="Diagram of the pipeline: the song goes down two paths, BS-RoFormer vocal stem level with smoothing, hysteresis and padding on one side, and a PANNs tagger on the original mix on the other. An AND-veto combines them into confirmed instrumental clips or disputed clips to review.">
 
 Each stretch ends up in one of two buckets:
 
@@ -81,28 +71,11 @@ A few design choices, each driven by the fact that Spot VMs get taken away witho
 - **Pinned artifacts.** The model weights' SHA-256 checksums are recorded after the first download, so a silently changed checkpoint fails verification.
 - **A regression test.** The plan's worked example is checked in as a reference: the song and its expected manifest. A test compares live output against it, status and boundaries within 0.5 s. There are also a few GPU-free unit tests for the hysteresis logic using synthetic noise.
 
-Gating the full run on a smoke test was deliberate. The README says the full batch must not run until the smoke set is approved.
-
 ## What broke
 
-Most of my time went here. The commit history reads like a checklist of things that look trivial in a plan and aren't:
+Most of my time went here, and almost none of it was the audio part. The commit history reads like a checklist of things that look trivial in a plan and aren't: getting Spot GPU capacity (and falling back when there is none), mangled VM metadata, dependency pins that clash with each other, a separator that wanted a device object instead of a string, and making auto-shutdown reliable.
 
-| Problem | Fix |
-|---|---|
-| Multi-word song titles broke `--only` filtering when passed through shell and VM metadata | Accept `+` as a stand-in for a space |
-| Metadata values with commas, spaces and `+` got mangled when provisioning | Write each value to its own file and pass them with `--metadata-from-file` |
-| Spot capacity wasn't available in the zone I picked | Retry Spot across several zones, then fall back to on-demand, with clearer messages |
-| On-demand fallback can fail too | A zero global GPU quota blocks on-demand even if the region has capacity, so the script now says so instead of failing cryptically |
-| `audio-separator` 0.49.1 failed against my numpy pin | It needs numpy 2, so I repinned |
-| `diffq` wouldn't build on the VM | Install `build-essential` in the startup script |
-| Separator crashed on device handling | It wants a `torch.device`, not the string `"cuda"` |
-| Auto-shutdown wasn't reliable enough | Prefer `systemctl poweroff`, with `shutdown -h` as the fallback |
-| VM ended up in a different zone than my config said | Teardown now discovers the VM's actual zone |
-
-Two notes on that list:
-
-- **The cost-related items weren't optional.** An idle GPU VM that doesn't shut itself down is the most expensive kind of bug here. I wanted shutdown to be a first-class feature and not an afterthought.
-- **Pin versions *after* a working install.** My `requirements.txt` has comments telling the next reader to install the CUDA build of torch first, and not to let pip re-resolve it from PyPI over the top. That one sentence would have saved me an hour.
+The shutdown work was the one I wouldn't skip. An idle GPU VM that never turns itself off is the most expensive bug in this setup. And pin your versions *after* you have a working install, not before.
 
 ## The first run
 
