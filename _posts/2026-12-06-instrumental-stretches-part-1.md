@@ -1,5 +1,5 @@
 ---
-title: "Finding Instrumental Stretches in Indian Film Songs - Part 1"
+title: "BS-RoFormer on an L4: Finding Instrumental Stretches - Part 1"
 categories:
     - Tech
 tags:
