@@ -16,7 +16,7 @@ I wanted a pile of clips that contain music and no voice at all: no lyrics, no h
 
 Doing that by ear for a large library is out of the question, so I wanted a pipeline that takes a song and returns timestamps and cut clips for the voice-free parts.
 
-This is part 1. It covers the plan, how I built the batch pipeline, what broke while getting it to run on a GPU, and what the first small run looked like. Part 2 will be about evaluation: whether the clips are actually voice-free, and how to find out.
+This is part 1. It covers the plan, how I built the batch pipeline, what broke while getting it to run on a GPU, and what the first small run looked like. [Part 2]({{ site.url }}/tech/instrumental-stretches-part-2/) is the listening eval: whether the clips are actually voice-free, and what the disputed bucket contains.
 
 ## Start with research, not code
 
@@ -122,4 +122,4 @@ The wall time scales almost linearly with song length: 203 s for the 3:39 song, 
 
 So far I only know that the pipeline runs, finishes, and agrees with itself. I don't yet know whether a clip marked "confirmed instrumental" really has no voice in it, or how many real instrumental stretches I'm throwing away. Those are different questions, and the answers depend on human labels.
 
-In Part 2 I'll cover evaluation: building a hand-labelled sample, measuring kept-time precision and segment contamination, listening to the disputed clips, and tuning the thresholds on labels instead of on one song. I'll also come back to the speed problem.
+[Part 2]({{ site.url }}/tech/instrumental-stretches-part-2/) covers that evaluation: a hand-labelled sample, kept-time precision and segment contamination, the disputed clips, and a veto sweep on the labels. The speed problem waits for a later post.
